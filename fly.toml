@@ -1,0 +1,30 @@
+app = "l402-proxy-cesar"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8402"
+  PRICE_SATS = "50"
+  OMNIROUTE_URL = "http://omniroute-cesar.internal:20128/api/v1/chat/completions"
+  PUBLIC_URL = "https://l402-proxy-cesar.fly.dev"
+
+[http_service]
+  internal_port = 8402
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+    type = "http"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

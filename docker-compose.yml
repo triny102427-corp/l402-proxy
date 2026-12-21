@@ -1,0 +1,95 @@
+# Proxy L402 + Redis — despliegue VPS (opción B recomendada)
+# Uso: docker compose up -d --build
+# Variables en .env (ver .env.example; ningún valor real en este archivo).
+services:
+  proxy:
+    build: .
+    container_name: l402-proxy
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # En la red de Compose, Redis se alcanza por su nombre de servicio.
+      # Si REDIS_URL ya viene en .env, esa variable manda; si no, esta es
+      # la forma por defecto dentro de Compose.
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      PORT: "8402"
+    ports:
+      # Solo para pruebas locales en el VPS. En producción el acceso
+      # público debe ir por Cloudflare Tunnel (ver despliegue-produccion.md
+      # §7.3); no publicar este puerto en el firewall.
+      - "127.0.0.1:8402:8402"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8402/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: l402-redis
+    restart: unless-stopped
+    # Persistencia: sin AOF/RDB el marcador de spent hashes se pierde si
+    # el contenedor se borra con su volumen. Con appendonly, Redis
+    # reescribe el log y el estado sobrevive a reinicios.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    # Sin puertos publicados: solo el proxy (misma red) llega a Redis.
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Cloudflare Tunnel (opcional, descomentar si se usa el contenedor en
+  # lugar del servicio cloudflared del host). Requiere TUNNEL_TOKEN
+  # en .env (token del túnel creado en el dashboard de Cloudflare).
+  # Sin token real no arranca; no inventar uno.
+  #
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: l402-tunnel
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+  #   depends_on:
+  #     proxy:
+  #       condition: service_started
+
+  # OmniRoute NO está incluido por defecto: el plan no inventa dónde corre.
+  # Descomentar y adaptar solo si OmniRoute corre en este mismo VPS con
+  # una imagen/comando conocidos por César. Si corre en otro servidor,
+  # dejar comentado y poner su URL en OMNIROUTE_URL en .env.
+  #
+  # omniroute:
+  #   # CVE-2026-88062 (2026-12-02): NADA en 3.8.50 o anterior. Pinchar
+  #   # 3.8.52 o posterior por tag exacto (última confirmada 3.8.55,
+  #   # 2026-12-06; confirmada en Termux 2026-12-09 con
+  #   # `npx -y omniroute@latest --version` → 3.8.55), nunca latest.
+  #   # Imagen oficial desde 2026-11-16/17: cheaperinference/omniroute
+  #   # (diegosouzapw/omniroute sigue publicada, ya no es la oficial;
+  #   # también existe ghcr.io/cheaper-inference/omniroute).
+  #   # Digest aún no obtenido: antes de desplegar, tomar el digest con:
+  #   #   docker buildx imagetools inspect cheaperinference/omniroute:3.8.55
+  #   # y pinchar image: cheaperinference/omniroute:3.8.55@sha256:<digest>.
+  #   image: cheaperinference/omniroute:3.8.55
+  #   container_name: omniroute
+  #   restart: unless-stopped
+  #   environment:
+  #     # Loopback-only: OmniRoute no se expone; solo el proxy (8402)
+  #     # sale por Cloudflare Tunnel. Antes del primer arranque,
+  #     # activar login (requireLogin) con contraseña de gestión
+  #     # (nunca CHANGEME) y fijar STORAGE_ENCRYPTION_KEY.
+  #     - OMNIROUTE_SERVER_HOST=127.0.0.1
+  #   ports:
+  #     - "127.0.0.1:20128:20128"
+  #   # Entonces, en .env: OMNIROUTE_URL=http://omniroute:20128/v1/chat/completions
+
+volumes:
+  redis-data:

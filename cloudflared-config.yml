@@ -1,0 +1,12 @@
+# Cloudflare Tunnel — config.yml de ejemplo (host, alternativa al contenedor)
+# Archivo en el VPS: ~/.cloudflared/config.yml
+# Sin valores reales: sustituir <TUNNEL_ID> y <TU-DOMINIO>.
+# El túnel se crea una sola vez con:
+#   cloudflared tunnel create l402-proxy
+#   cloudflared tunnel route dns l402-proxy <TU-DOMINIO>
+tunnel: <TUNNEL_ID>
+credentials-file: /home/<usuario>/.cloudflared/<TUNNEL_ID>.json
+ingress:
+  - hostname: <TU-DOMINIO>
+    service: http://localhost:8402
+  - service: http_status:404

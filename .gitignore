@@ -1,0 +1,14 @@
+# Secretos y artefactos locales — nunca van a git
+.env
+.env.local
+node_modules/
+*.log
+*.pem
+*.key
+~/.cloudflared/
+*.json
+!package.json
+!package-lock.json
+!*.md
+tmp/
+resp402.json
