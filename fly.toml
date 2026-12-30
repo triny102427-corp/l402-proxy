@@ -6,7 +6,7 @@ primary_region = "iad"
 
 [env]
   PORT = "8402"
-  PRICE_SATS = "50"
+  PRICE_SATS = "200"
   OMNIROUTE_URL = "http://omniroute-cesar.internal:20128/api/v1/chat/completions"
   PUBLIC_URL = "https://l402-proxy-cesar.fly.dev"
 
